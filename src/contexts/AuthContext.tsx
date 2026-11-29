@@ -19,12 +19,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // onAuthStateChange can fire (e.g. right after an OAuth redirect) before
+    // the initial getSession() call below resolves. Once a real auth event
+    // has arrived, ignore that stale getSession() result instead of letting
+    // it overwrite the fresh session.
+    const hasAuthEvent = { current: false };
+
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      hasAuthEvent.current = true;
       setSession(newSession);
       setLoading(false);
     });
 
     supabase.auth.getSession().then(({ data }) => {
+      if (hasAuthEvent.current) return;
       setSession(data.session);
       setLoading(false);
     });

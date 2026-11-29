@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ALargeSmall } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ExerciseSelect } from "@/components/ExerciseSelect";
 import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { useWorkingWeight } from "@/hooks/useWorkingWeight";
+import { useSelectedExercise } from "@/contexts/SelectedExerciseContext";
 import { calculatePercentageBreakdown } from "@/lib/percentages";
 import { cn } from "@/lib/utils";
 import { PercentageGrid, type FontSize } from "./PercentageGrid";
@@ -15,13 +16,9 @@ const FONT_SIZES: FontSize[] = ["sm", "md", "lg"];
 
 export function CalculatorTab() {
   const { allExercises } = useCustomExercises();
-  const [exercise, setExercise] = useState(allExercises[0]);
+  const { exercise, setExercise } = useSelectedExercise();
   const { value, update } = useWorkingWeight(exercise);
   const [fontSize, setFontSize] = useState<FontSize>("md");
-
-  useEffect(() => {
-    if (!exercise && allExercises.length > 0) setExercise(allExercises[0]);
-  }, [allExercises, exercise]);
 
   const rows = calculatePercentageBreakdown(value.weight);
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { SelectedExerciseProvider } from "@/contexts/SelectedExerciseContext";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -48,12 +49,14 @@ export default function Index() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="calculator">
-            <CalculatorTab />
-          </TabsContent>
-          <TabsContent value="plates">
-            <PlatesTab />
-          </TabsContent>
+          <SelectedExerciseProvider>
+            <TabsContent value="calculator">
+              <CalculatorTab />
+            </TabsContent>
+            <TabsContent value="plates">
+              <PlatesTab />
+            </TabsContent>
+          </SelectedExerciseProvider>
           {user && (
             <>
               <TabsContent value="log">

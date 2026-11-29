@@ -6,30 +6,27 @@ import { ExerciseSelect } from "@/components/ExerciseSelect";
 import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { useWorkingWeight } from "@/hooks/useWorkingWeight";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
+import { useSelectedExercise } from "@/contexts/SelectedExerciseContext";
 import { calculatePlates } from "@/lib/plates";
 import { BARBELL_WEIGHT_KG } from "@/lib/constants";
 import { BarbellVisual } from "./BarbellVisual";
 
 export function PlatesTab() {
   const { allExercises } = useCustomExercises();
-  const [exercise, setExercise] = useState(allExercises[0]);
+  const { exercise, setExercise } = useSelectedExercise();
   const { value, update } = useWorkingWeight(exercise);
   const [barWeight, setBarWeight] = useState(BARBELL_WEIGHT_KG);
   const vibrate = useHapticFeedback();
-  const lastKeyRef = useRef<string>("");
-
-  useEffect(() => {
-    if (!exercise && allExercises.length > 0) setExercise(allExercises[0]);
-  }, [allExercises, exercise]);
+  const lastKeyRef = useRef<string | null>(null);
 
   const breakdown = calculatePlates(value.weight, barWeight);
   const breakdownKey = breakdown.perSide.join(",");
 
   useEffect(() => {
-    if (breakdownKey !== lastKeyRef.current) {
-      lastKeyRef.current = breakdownKey;
+    if (lastKeyRef.current !== null && breakdownKey !== lastKeyRef.current) {
       vibrate(12);
     }
+    lastKeyRef.current = breakdownKey;
   }, [breakdownKey, vibrate]);
 
   return (

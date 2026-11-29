@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Camera, Loader2 } from "lucide-react";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +15,23 @@ interface ScannedWorkout {
 
 interface PhotoScannerProps {
   onScanned: (result: ScannedWorkout) => void;
+}
+
+/**
+ * supabase-js throws a generic FunctionsHttpError for any non-2xx response —
+ * the edge function's own {error: "..."} message body is only reachable via
+ * error.context (the raw Response), not error.message.
+ */
+async function extractFunctionErrorMessage(error: unknown): Promise<string> {
+  if (error instanceof FunctionsHttpError) {
+    try {
+      const body = await error.context.clone().json();
+      if (typeof body?.error === "string") return body.error;
+    } catch {
+      // fall through to the generic message below
+    }
+  }
+  return error instanceof Error ? error.message : "Could not read that image";
 }
 
 export function PhotoScanner({ onScanned }: PhotoScannerProps) {
@@ -31,10 +49,22 @@ export function PhotoScanner({ onScanned }: PhotoScannerProps) {
         body: { image: dataUrl },
       });
 
-      if (error) throw error;
+      if (error) {
+        throw new Error(await extractFunctionErrorMessage(error));
+      }
       if (data?.error) throw new Error(data.error);
 
-      onScanned(data as ScannedWorkout);
+      const result = data as ScannedWorkout;
+      if (
+        typeof result?.exercise !== "string" ||
+        !result.exercise.trim() ||
+        !Number.isFinite(result.weight) ||
+        !Number.isFinite(result.reps)
+      ) {
+        throw new Error("Could not extract workout data from that image");
+      }
+
+      onScanned(result);
       toast.success("Workout details extracted — review and save below.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not read that image");

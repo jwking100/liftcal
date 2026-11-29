@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -18,7 +19,10 @@ export function usePersonalRecords() {
     }
 
     setLoading(true);
-    const { data } = await supabase.from("personal_records").select("*").eq("user_id", user.id);
+    const { data, error } = await supabase.from("personal_records").select("*").eq("user_id", user.id);
+    if (error) {
+      toast.error(`Could not load personal records: ${error.message}`);
+    }
     setRecords(data ?? []);
     setLoading(false);
   }, [user]);
@@ -55,8 +59,17 @@ export function usePersonalRecords() {
       .eq("user_id", user.id)
       .eq("exercise", exercise);
 
-    if (!error) await refresh();
-    return { error: error?.message ?? null };
+    if (error) return { error: error.message };
+
+    // Flipping the flag alone leaves whatever value was there (possibly a
+    // fabricated manual entry); recompute it from real workout_history.
+    const { error: recomputeError } = await supabase.rpc("recompute_personal_record", {
+      p_user_id: user.id,
+      p_exercise: exercise,
+    });
+
+    await refresh();
+    return { error: recomputeError?.message ?? null };
   };
 
   const getRecord = (exercise: string) => records.find((r) => r.exercise === exercise) ?? null;

@@ -1,4 +1,5 @@
-import { useForm } from "react-hook-form";
+import { useEffect } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { ExerciseSelect } from "@/components/ExerciseSelect";
 import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { useWorkoutHistory } from "@/hooks/useWorkoutHistory";
 import { workoutLogSchema, type WorkoutLogInput } from "@/lib/validation";
@@ -20,6 +22,8 @@ export function LogWorkoutTab() {
     handleSubmit,
     reset,
     setValue,
+    control,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<WorkoutLogInput>({
     resolver: zodResolver(workoutLogSchema),
@@ -31,6 +35,14 @@ export function LogWorkoutTab() {
       notes: "",
     },
   });
+
+  const exercise = watch("exercise");
+
+  useEffect(() => {
+    if (!exercise && allExercises.length > 0) {
+      setValue("exercise", allExercises[0], { shouldValidate: true });
+    }
+  }, [allExercises, exercise, setValue]);
 
   const onSubmit = async (values: WorkoutLogInput) => {
     const { error } = await logWorkout({
@@ -54,7 +66,12 @@ export function LogWorkoutTab() {
     <div className="space-y-6">
       <PhotoScanner
         onScanned={(result) => {
-          setValue("exercise", result.exercise, { shouldValidate: true });
+          const matched = allExercises.find((e) => e.toLowerCase() === result.exercise.toLowerCase());
+          if (matched) {
+            setValue("exercise", matched, { shouldValidate: true });
+          } else {
+            toast.info(`Scanned "${result.exercise}" — pick the matching exercise below, or add it in Settings.`);
+          }
           setValue("weight", result.weight, { shouldValidate: true });
           setValue("reps", result.reps, { shouldValidate: true });
         }}
@@ -69,12 +86,18 @@ export function LogWorkoutTab() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="log-exercise">Exercise</Label>
-                <Input id="log-exercise" list="exercise-options" maxLength={100} {...register("exercise")} />
-                <datalist id="exercise-options">
-                  {allExercises.map((exercise) => (
-                    <option key={exercise} value={exercise} />
-                  ))}
-                </datalist>
+                <Controller
+                  name="exercise"
+                  control={control}
+                  render={({ field }) => (
+                    <ExerciseSelect
+                      id="log-exercise"
+                      exercises={allExercises}
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
                 {errors.exercise && <p className="text-sm text-destructive">{errors.exercise.message}</p>}
               </div>
 

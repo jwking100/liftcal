@@ -131,15 +131,20 @@ serve(async (req) => {
     }
 
     const parsed = toolUse.input;
+    const exercise = String(parsed.exercise ?? "").trim().slice(0, 100);
+    const weight = Number(parsed.weight);
+    const reps = Math.round(Number(parsed.reps));
 
-    return new Response(
-      JSON.stringify({
-        exercise: String(parsed.exercise ?? "").slice(0, 100),
-        weight: Number(parsed.weight),
-        reps: Math.round(Number(parsed.reps)),
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+    if (!exercise || !Number.isFinite(weight) || !Number.isFinite(reps)) {
+      return new Response(JSON.stringify({ error: "Could not extract workout data from image" }), {
+        status: 422,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    return new Response(JSON.stringify({ exercise, weight, reps }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   } catch (error) {
     console.error("extract-workout-from-image error:", error);
     return new Response(JSON.stringify({ error: "Unexpected error processing image" }), {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -26,13 +27,16 @@ export function useWorkoutHistory() {
     }
 
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("workout_history")
       .select("*")
       .eq("user_id", user.id)
       .order("performed_at", { ascending: false })
       .order("created_at", { ascending: false });
 
+    if (error) {
+      toast.error(`Could not load workout history: ${error.message}`);
+    }
     setWorkouts(data ?? []);
     setLoading(false);
   }, [user]);
