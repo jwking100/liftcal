@@ -2,3 +2,9 @@ project_id = "liftcal"
 
 [functions.extract-workout-from-image]
 verify_jwt = true
+
+[functions.proxy-video]
+verify_jwt = true
+
+[functions.analyze-form]
+verify_jwt = true

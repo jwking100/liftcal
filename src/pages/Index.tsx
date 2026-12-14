@@ -11,15 +11,16 @@ import { PlatesTab } from "@/components/plates/PlatesTab";
 import { LogWorkoutTab } from "@/components/log/LogWorkoutTab";
 import { HistoryTab } from "@/components/history/HistoryTab";
 import { SettingsTab } from "@/components/settings/SettingsTab";
+import { FormCheckTab } from "@/components/formcheck/FormCheckTab";
 
-const GUEST_ONLY_TABS = new Set(["log", "history", "settings"]);
+const AUTH_ONLY_TABS = new Set(["log", "history", "settings", "form-check"]);
 
 export default function Index() {
   const { user } = useAuth();
   const [tab, setTab] = useState("calculator");
 
   const handleTabChange = (value: string) => {
-    if (!user && GUEST_ONLY_TABS.has(value)) {
+    if (!user && AUTH_ONLY_TABS.has(value)) {
       toast.info("Sign in to unlock this tab");
       return;
     }
@@ -32,7 +33,7 @@ export default function Index() {
 
       <main className="container flex-1 py-6">
         <Tabs value={tab} onValueChange={handleTabChange} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-3 sm:grid-cols-6">
             <TabsTrigger value="calculator">Calculator</TabsTrigger>
             <TabsTrigger value="plates">Plates</TabsTrigger>
             <TabsTrigger value="log" className="gap-1.5">
@@ -42,6 +43,10 @@ export default function Index() {
             <TabsTrigger value="history" className="gap-1.5">
               {!user && <Lock className="h-3 w-3" />}
               History
+            </TabsTrigger>
+            <TabsTrigger value="form-check" className="gap-1.5">
+              {!user && <Lock className="h-3 w-3" />}
+              Form Check
             </TabsTrigger>
             <TabsTrigger value="settings" className="gap-1.5">
               {!user && <Lock className="h-3 w-3" />}
@@ -64,6 +69,9 @@ export default function Index() {
               </TabsContent>
               <TabsContent value="history">
                 <HistoryTab />
+              </TabsContent>
+              <TabsContent value="form-check">
+                <FormCheckTab />
               </TabsContent>
               <TabsContent value="settings">
                 <SettingsTab />
