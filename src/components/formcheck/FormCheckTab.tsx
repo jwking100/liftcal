@@ -94,8 +94,10 @@ export function FormCheckTab() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Upload a short clip (under 3 minutes) and Claude will sample frames across it and give you
-            coaching feedback. This is AI visual judgment on sampled stills, not measured bar-path tracking.
+            Upload a short clip (under 3 minutes) and Claude will sample frames across it, grade each one
+            against a strict competition-style rep standard for the exercise (full depth, full lockout, etc.),
+            and flag good reps, borderline reps, and no-reps in a traffic-light breakdown. This is AI visual
+            judgment on sampled stills, not measured bar-path tracking.
           </p>
 
           <div className="max-w-xs space-y-2">

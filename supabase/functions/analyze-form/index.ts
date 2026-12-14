@@ -9,9 +9,48 @@ const ANTHROPIC_MODEL = "claude-haiku-4-5-20251001";
 const ANTHROPIC_VERSION = "2023-06-01";
 const MAX_FRAMES = 14;
 
+// Strict, competition-style rep standards (full range of motion both ends,
+// no shortcuts) for common functional-fitness movements. Keyed by lowercase
+// exercise name, with a few common aliases. Anything not listed falls back
+// to GENERIC_STANDARD.
+const REP_STANDARDS: Record<string, string> = {
+  "squat": "Hip crease drops below the top of the knee at the bottom; hips and knees reach full extension (standing tall) at the top. No-rep: insufficient depth, or incomplete lockout at the top.",
+  "back squat": "Hip crease drops below the top of the knee at the bottom with the bar on the back; hips and knees reach full extension at the top. No-rep: insufficient depth, or incomplete lockout.",
+  "front squat": "Hip crease drops below the top of the knee at the bottom with the bar racked on the front of the shoulders, elbows up; hips and knees reach full extension at the top. No-rep: insufficient depth, elbows dropping, or incomplete lockout.",
+  "overhead squat": "Hip crease drops below the top of the knee at the bottom with the bar locked out overhead; hips and knees reach full extension at the top with the bar still locked out. No-rep: insufficient depth, bar drifting forward, or losing overhead lockout.",
+  "deadlift": "Hips and knees reach full extension at the top with shoulders back over the hips (no exaggerated lean-back), bar settled at mid-thigh. No-rep: incomplete hip/knee extension at the top.",
+  "strict press": "The bar travels from the front rack to full overhead lockout (elbows, hips, knees extended, bar over the middle of the body) using only the arms and shoulders — no dip or drive from the legs or hips. No-rep: incomplete overhead lockout, or visible leg drive/hip dip.",
+  "overhead press": "The bar travels from the front rack to full overhead lockout (elbows, hips, knees extended, bar over the middle of the body) using only the arms and shoulders — no dip or drive from the legs or hips. No-rep: incomplete overhead lockout, or visible leg drive/hip dip.",
+  "push press": "A short dip-and-drive from the legs launches the bar to full overhead lockout in one motion. No-rep: incomplete overhead lockout, or a visible second dip (press-jerk).",
+  "bench press": "The bar touches the chest under control, then presses to full elbow lockout directly over the shoulders. No-rep: the bar doesn't reach the chest, elbows don't fully lock out, or the hips lift off the bench.",
+  "power clean": "The bar is pulled from the floor and received in the front rack above parallel, with full hip and knee extension (triple extension) completed before the catch. No-rep: catching below parallel (a squat clean), or extension clearly incomplete before the catch.",
+  "squat clean": "The bar is received in the front rack at or below parallel after full triple extension, then stood up to full hip/knee lockout. No-rep: incomplete extension before the catch, or failing to stand the bar up to full lockout.",
+  "clean and jerk": "Clean: bar received in the front rack after full triple extension. Jerk: bar driven overhead to full lockout with feet landing stably, then recovered to standing with the bar locked out overhead. No-rep: incomplete extension on the clean, or incomplete overhead lockout/recovery on the jerk.",
+  "snatch": "The bar travels from the floor to full overhead lockout in one motion, received with full triple extension completed before the catch. No-rep: incomplete extension, or incomplete overhead lockout at the finish.",
+  "power snatch": "The bar travels from the floor to full overhead lockout in one motion, received above parallel with full triple extension completed before the catch. No-rep: catching below parallel, or incomplete overhead lockout.",
+  "pull-up": "Arms reach full extension (dead hang) at the bottom of every rep; chin clearly passes above the bar at the top. No-rep: chin not above the bar, or no full extension at the bottom.",
+  "chest-to-bar pull-up": "Arms reach full extension (dead hang) at the bottom; chest makes contact with the bar at the top. No-rep: chest doesn't reach the bar, or no full extension at the bottom.",
+  "handstand push-up": "Head touches the ground (or target) at the bottom; arms and hips reach full lockout at the top with heels staying on the wall. No-rep: insufficient depth, or incomplete lockout at the top.",
+  "thruster": "Full front-squat depth (hip crease below the knee) on the way down, then the bar is driven to full overhead lockout in one continuous motion on the way up. No-rep: insufficient squat depth, or incomplete overhead lockout.",
+  "wall ball": "Hip crease drops below the top of the knee at the bottom; ball makes contact at or above the target on the way up, then is caught and controlled. No-rep: insufficient squat depth, or the ball not reaching target height.",
+  "kettlebell swing": "The kettlebell reaches at least eye level (or is fully locked out overhead for the American variant) with full hip extension at the top. No-rep: insufficient height, or hips not reaching full extension.",
+  "box jump": "Both feet land on top of the box with hips reaching full, open extension (standing tall) before stepping or jumping back down. No-rep: hips not fully opening at the top.",
+  "toes-to-bar": "Legs are fully extended at the bottom (dead hang); toes make contact with the bar at the top. No-rep: toes don't reach the bar, or no full extension at the bottom.",
+};
+
+const GENERIC_STANDARD =
+  "No specific competition standard is defined for this exercise — judge general technique: a controlled, " +
+  "full range of motion at both ends of the rep, stable joint positions (no excessive knee valgus or spinal " +
+  "rounding), and consistent tempo across reps.";
+
+function getRepStandard(exercise: string): string {
+  const key = exercise.trim().toLowerCase();
+  return REP_STANDARDS[key] ?? GENERIC_STANDARD;
+}
+
 const ANALYZE_TOOL = {
   name: "report_form_check",
-  description: "Report form-check feedback for a sequence of video frames of a lift.",
+  description: "Report form-check feedback, graded per frame against a rep standard, for a sequence of video frames of a lift.",
   input_schema: {
     type: "object",
     properties: {
@@ -22,15 +61,25 @@ const ANALYZE_TOOL = {
       observations: {
         type: "array",
         description:
-          "One entry per frame (in the same order given), describing what's visible in that frame. " +
-          "If multiple frames clearly show the same rep, say so instead of inventing distinct reps.",
+          "One entry per frame (in the same order given), describing what's visible and grading it against the " +
+          "given rep standard. If multiple frames clearly show the same rep, say so instead of inventing distinct reps.",
         items: {
           type: "object",
           properties: {
             frame: { type: "number", description: "1-based index of the frame this observation is about." },
-            note: { type: "string", description: "A concise observation about body position/technique in this frame." },
+            rating: {
+              type: "string",
+              enum: ["green", "yellow", "red"],
+              description:
+                "green = clearly meets the rep standard (good rep); yellow = borderline, a minor fault but close; " +
+                "red = clearly fails the standard (no-rep) or shows a safety issue.",
+            },
+            note: {
+              type: "string",
+              description: "A concise observation about body position/technique in this frame, citing which part of the standard was or wasn't met.",
+            },
           },
-          required: ["frame", "note"],
+          required: ["frame", "rating", "note"],
         },
       },
       cues: {
@@ -104,6 +153,8 @@ serve(async (req) => {
       },
     ]);
 
+    const standard = getRepStandard(exercise);
+
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
@@ -113,13 +164,18 @@ serve(async (req) => {
       },
       body: JSON.stringify({
         model: ANTHROPIC_MODEL,
-        max_tokens: 1024,
+        max_tokens: 1536,
         system:
-          "You are an experienced strength coach reviewing a lifter's form from a short video. You are shown " +
-          "still frames sampled evenly across the clip, in chronological order — not individually tracked reps, " +
-          "so judge depth, bar path, and joint position from what's visible in each still, and say when frames " +
-          "look like the same moment rather than inventing distinct reps. Be specific and encouraging, and call " +
-          "out safety issues (e.g. rounded back, knee valgus) first if present. Always call report_form_check.",
+          "You are a strict competition judge reviewing a lifter's form from a short video, in the style of a " +
+          "functional-fitness rep judge. You are shown still frames sampled evenly across the clip, in " +
+          "chronological order — not individually tracked reps, so judge depth, lockout, and joint position from " +
+          "what's visible in each still, and say when frames look like the same moment rather than inventing " +
+          "distinct reps. Grade every frame against this specific rep standard for the exercise:\n\n" +
+          `"${standard}"\n\n` +
+          "For each frame assign a traffic-light rating — green (clearly meets the standard, a good rep), yellow " +
+          "(borderline, a minor fault but close), or red (clearly fails the standard — a no-rep — or a safety " +
+          "issue) — and say in the note which part of the standard was or wasn't met. Call out safety issues " +
+          "(e.g. rounded back, knee valgus) first if present. Always call report_form_check.",
         messages: [
           {
             role: "user",
@@ -160,7 +216,7 @@ serve(async (req) => {
       });
     }
 
-    return new Response(JSON.stringify(toolUse.input), {
+    return new Response(JSON.stringify({ ...toolUse.input, standard }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {

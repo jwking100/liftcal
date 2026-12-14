@@ -1,21 +1,69 @@
 import { CheckCircle2, ListChecks } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import type { FormCheckResult } from "./types";
+import { cn } from "@/lib/utils";
+import type { FormCheckResult, RepRating } from "./types";
 
 interface FormCheckResultCardProps {
   result: FormCheckResult;
 }
 
+const RATING_DOT: Record<RepRating, string> = {
+  green: "bg-success",
+  yellow: "bg-warning",
+  red: "bg-destructive",
+};
+
+const RATING_LABEL: Record<RepRating, string> = {
+  green: "Good rep",
+  yellow: "Borderline",
+  red: "No-rep",
+};
+
+function RatingDot({ rating }: { rating: RepRating }) {
+  return (
+    <span
+      className={cn("mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-full", RATING_DOT[rating])}
+      title={RATING_LABEL[rating]}
+      aria-label={RATING_LABEL[rating]}
+    />
+  );
+}
+
 export function FormCheckResultCard({ result }: FormCheckResultCardProps) {
+  const counts = result.observations.reduce(
+    (acc, o) => {
+      acc[o.rating] += 1;
+      return acc;
+    },
+    { green: 0, yellow: 0, red: 0 } as Record<RepRating, number>,
+  );
+
   return (
     <div className="space-y-4">
       <Card className="glass-card">
         <CardHeader>
           <CardTitle className="text-base">Summary</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">{result.summary}</p>
+
+          <div className="flex flex-wrap items-center gap-4 text-sm">
+            <span className="flex items-center gap-1.5">
+              <RatingDot rating="green" /> {counts.green} good
+            </span>
+            <span className="flex items-center gap-1.5">
+              <RatingDot rating="yellow" /> {counts.yellow} borderline
+            </span>
+            <span className="flex items-center gap-1.5">
+              <RatingDot rating="red" /> {counts.red} no-rep
+            </span>
+          </div>
+
+          {result.standard && (
+            <p className="text-xs text-muted-foreground">
+              Judged against: <span className="italic">{result.standard}</span>
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -46,9 +94,10 @@ export function FormCheckResultCard({ result }: FormCheckResultCardProps) {
           <CardContent className="space-y-3">
             {result.observations.map((observation) => (
               <div key={observation.frame} className="flex items-start gap-3 text-sm">
-                <Badge variant="secondary" className="shrink-0">
+                <RatingDot rating={observation.rating} />
+                <span className="shrink-0 font-medium tabular-nums text-muted-foreground">
                   #{observation.frame}
-                </Badge>
+                </span>
                 <span className="text-muted-foreground">{observation.note}</span>
               </div>
             ))}
