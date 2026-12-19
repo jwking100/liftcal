@@ -55,6 +55,29 @@ function getRepStandard(exercise: string): string {
   return REP_STANDARDS[key] ?? GENERIC_STANDARD;
 }
 
+const IDENTIFY_TOOL = {
+  name: "identify_exercise",
+  description: "Identify which weightlifting or functional-fitness exercise is being performed across a sequence of video frames.",
+  input_schema: {
+    type: "object",
+    properties: {
+      exercise: {
+        type: "string",
+        description: "Your best-guess exercise name, in common weightlifting/functional-fitness terminology (e.g. 'back squat', 'deadlift', 'strict press', 'pull-up', 'thruster').",
+      },
+      confident: {
+        type: "boolean",
+        description: "True only if the exercise is clearly and unambiguously identifiable from what's visible across the frames. False if the movement is unclear, could be confused with a similar exercise, or isn't fully shown.",
+      },
+      reason: {
+        type: "string",
+        description: "One sentence on what you saw that led to this identification, or what makes you uncertain.",
+      },
+    },
+    required: ["exercise", "confident", "reason"],
+  },
+};
+
 const ANALYZE_TOOL = {
   name: "report_form_check",
   description: "Report form-check feedback, graded per frame against a rep standard, for a sequence of video frames of a lift.",
@@ -111,14 +134,8 @@ serve(async (req) => {
   }
 
   try {
-    const { exercise, frames } = await req.json();
-
-    if (typeof exercise !== "string" || !exercise.trim()) {
-      return new Response(JSON.stringify({ error: "Missing 'exercise' in request body" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    const { exercise: rawExercise, frames } = await req.json();
+    const providedExercise = typeof rawExercise === "string" ? rawExercise.trim() : "";
 
     if (!Array.isArray(frames) || frames.length === 0) {
       return new Response(JSON.stringify({ error: "No video frames were provided" }), {
@@ -159,6 +176,82 @@ serve(async (req) => {
         source: { type: "base64", media_type: frame!.mediaType, data: frame!.base64 },
       },
     ]);
+
+    let exercise = providedExercise;
+
+    if (!exercise) {
+      const identifyResponse = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "x-api-key": ANTHROPIC_API_KEY,
+          "anthropic-version": ANTHROPIC_VERSION,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: ANTHROPIC_MODEL,
+          max_tokens: 512,
+          system:
+            "You are looking at still frames sampled evenly from a video of someone performing a weightlifting " +
+            "or functional-fitness exercise. Identify which specific exercise is being performed. Only mark " +
+            "yourself confident if the equipment, body position, and movement pattern clearly and unambiguously " +
+            "indicate one specific exercise; if the frames are unclear, show an unfamiliar movement, or could be " +
+            "confused with a similar lift, mark yourself not confident rather than guessing. Always call " +
+            "identify_exercise.",
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: "Identify the exercise shown in these frames." },
+                ...imageContent,
+              ],
+            },
+          ],
+          tools: [IDENTIFY_TOOL],
+          tool_choice: { type: "tool", name: "identify_exercise" },
+        }),
+      });
+
+      if (identifyResponse.status === 429) {
+        return new Response(JSON.stringify({ error: "Rate limit exceeded. Please try again shortly." }), {
+          status: 429,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      if (!identifyResponse.ok) {
+        const errorText = await identifyResponse.text();
+        console.error("Anthropic API error (identify):", identifyResponse.status, errorText);
+        return new Response(JSON.stringify({ error: "Failed to analyze video" }), {
+          status: 502,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const identifyData = await identifyResponse.json();
+      const identifyToolUse = identifyData.content?.find((block) => block.type === "tool_use");
+
+      if (!identifyToolUse?.input) {
+        return new Response(JSON.stringify({ error: "Could not identify the exercise in that video" }), {
+          status: 422,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { exercise: guessedExercise, confident, reason } = identifyToolUse.input;
+
+      if (!confident || typeof guessedExercise !== "string" || !guessedExercise.trim()) {
+        return new Response(
+          JSON.stringify({
+            needsExercise: true,
+            suggestedExercise: typeof guessedExercise === "string" ? guessedExercise : undefined,
+            reason: typeof reason === "string" ? reason : undefined,
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      exercise = guessedExercise.trim();
+    }
 
     const standard = getRepStandard(exercise);
 
@@ -223,9 +316,14 @@ serve(async (req) => {
       });
     }
 
-    return new Response(JSON.stringify({ ...toolUse.input, standard }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return new Response(
+      JSON.stringify({
+        ...toolUse.input,
+        standard,
+        identifiedExercise: providedExercise ? undefined : exercise,
+      }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
   } catch (error) {
     console.error("analyze-form error:", error);
     return new Response(JSON.stringify({ error: "Unexpected error analyzing video" }), {

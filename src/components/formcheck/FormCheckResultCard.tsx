@@ -45,6 +45,11 @@ export function FormCheckResultCard({ result }: FormCheckResultCardProps) {
           <CardTitle className="text-base">Summary</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
+          {result.identifiedExercise && (
+            <p className="text-sm">
+              Identified exercise: <span className="font-medium">{result.identifiedExercise}</span>
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">{result.summary}</p>
 
           <div className="flex flex-wrap items-center gap-4 text-sm">

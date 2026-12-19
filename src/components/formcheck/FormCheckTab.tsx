@@ -5,8 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { ExerciseSelect } from "@/components/ExerciseSelect";
-import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { supabase } from "@/integrations/supabase/client";
 import { extractFunctionErrorMessage } from "@/lib/edgeFunctionError";
 import { extractVideoFrames, DEFAULT_FRAME_COUNT } from "@/lib/video";
@@ -22,8 +20,6 @@ async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 }
 
 export function FormCheckTab() {
-  const { allExercises } = useCustomExercises();
-  const [exercise, setExercise] = useState(allExercises[0] ?? "");
   const [mode, setMode] = useState<Mode>("file");
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState("");
@@ -31,13 +27,36 @@ export function FormCheckTab() {
   const [statusMessage, setStatusMessage] = useState("");
   const [result, setResult] = useState<FormCheckResult | null>(null);
   const [firstFrame, setFirstFrame] = useState<string | null>(null);
+  const [pendingFrames, setPendingFrames] = useState<string[] | null>(null);
+  const [confirmExercise, setConfirmExercise] = useState("");
+  const [confirmReason, setConfirmReason] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleAnalyze = async () => {
-    if (!exercise) {
-      toast.error("Pick an exercise first");
+  const runAnalysis = async (frames: string[], exercise?: string) => {
+    setStatusMessage("Analyzing form…");
+    const { data, error } = await supabase.functions.invoke("analyze-form", {
+      body: exercise ? { exercise, frames } : { frames },
+    });
+    if (error) throw new Error(await extractFunctionErrorMessage(error, "Could not analyze that video"));
+    if (data?.error) throw new Error(data.error);
+
+    if (data?.needsExercise) {
+      setPendingFrames(frames);
+      setConfirmExercise(typeof data.suggestedExercise === "string" ? data.suggestedExercise : "");
+      setConfirmReason(
+        typeof data.reason === "string"
+          ? data.reason
+          : "Couldn't confidently identify the exercise from the video — enter it below to continue.",
+      );
       return;
     }
+
+    setPendingFrames(null);
+    setResult(data as FormCheckResult);
+    toast.success("Form check ready");
+  };
+
+  const handleAnalyze = async () => {
     if (mode === "file" && !file) {
       toast.error("Choose a video file to upload");
       return;
@@ -49,6 +68,7 @@ export function FormCheckTab() {
 
     setAnalyzing(true);
     setResult(null);
+    setPendingFrames(null);
     try {
       let source: File | Blob;
 
@@ -69,15 +89,20 @@ export function FormCheckTab() {
       const { frames } = await extractVideoFrames(source, DEFAULT_FRAME_COUNT);
       setFirstFrame(frames[0] ?? null);
 
-      setStatusMessage("Analyzing form…");
-      const { data, error } = await supabase.functions.invoke("analyze-form", {
-        body: { exercise, frames },
-      });
-      if (error) throw new Error(await extractFunctionErrorMessage(error, "Could not analyze that video"));
-      if (data?.error) throw new Error(data.error);
+      await runAnalysis(frames);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not analyze that video");
+    } finally {
+      setAnalyzing(false);
+      setStatusMessage("");
+    }
+  };
 
-      setResult(data as FormCheckResult);
-      toast.success("Form check ready");
+  const handleConfirmExercise = async () => {
+    if (!pendingFrames || !confirmExercise.trim()) return;
+    setAnalyzing(true);
+    try {
+      await runAnalysis(pendingFrames, confirmExercise.trim());
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not analyze that video");
     } finally {
@@ -94,21 +119,11 @@ export function FormCheckTab() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Upload a short clip (under 3 minutes) and Claude will sample frames across it, grade each one
-            against a strict competition-style rep standard for the exercise (full depth, full lockout, etc.),
-            and flag good reps, borderline reps, and no-reps in a traffic-light breakdown. This is AI visual
-            judgment on sampled stills, not measured bar-path tracking.
+            Upload a short clip (under 3 minutes) and Claude will identify the exercise, sample frames across
+            the clip, grade each one against a strict competition-style rep standard (full depth, full lockout,
+            etc.), and flag good reps, borderline reps, and no-reps in a traffic-light breakdown. This is AI
+            visual judgment on sampled stills, not measured bar-path tracking.
           </p>
-
-          <div className="max-w-xs space-y-2">
-            <Label htmlFor="form-check-exercise">Exercise</Label>
-            <ExerciseSelect
-              id="form-check-exercise"
-              exercises={allExercises}
-              value={exercise}
-              onChange={setExercise}
-            />
-          </div>
 
           <div className="flex items-center gap-1 rounded-md border border-border/60 p-1 w-fit">
             <Button
@@ -174,12 +189,42 @@ export function FormCheckTab() {
         </CardContent>
       </Card>
 
-      {firstFrame && !result && !analyzing && (
+      {firstFrame && !result && !pendingFrames && !analyzing && (
         <img
           src={firstFrame}
           alt="First extracted video frame"
           className="max-h-48 rounded-md border border-border/60 object-contain"
         />
+      )}
+
+      {pendingFrames && (
+        <Card className="glass-card">
+          <CardHeader>
+            <CardTitle className="text-base">Which exercise is this?</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">{confirmReason}</p>
+            <div className="max-w-xs space-y-2">
+              <Label htmlFor="form-check-confirm-exercise">Exercise</Label>
+              <Input
+                id="form-check-confirm-exercise"
+                value={confirmExercise}
+                onChange={(e) => setConfirmExercise(e.target.value)}
+                placeholder="e.g. Back Squat"
+              />
+            </div>
+            <Button onClick={handleConfirmExercise} disabled={analyzing || !confirmExercise.trim()}>
+              {analyzing ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {statusMessage || "Analyzing…"}
+                </>
+              ) : (
+                "Continue"
+              )}
+            </Button>
+          </CardContent>
+        </Card>
       )}
 
       {result && <FormCheckResultCard result={result} />}

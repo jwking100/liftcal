@@ -11,4 +11,11 @@ export interface FormCheckResult {
   observations: FormCheckObservation[];
   cues: string[];
   standard?: string;
+  identifiedExercise?: string;
+}
+
+export interface FormCheckNeedsExercise {
+  needsExercise: true;
+  suggestedExercise?: string;
+  reason?: string;
 }
