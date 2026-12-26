@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ExerciseSelect } from "@/components/ExerciseSelect";
 import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { useWorkingWeight } from "@/hooks/useWorkingWeight";
+import { usePersonalRecords } from "@/hooks/usePersonalRecords";
 import { useSelectedExercise } from "@/contexts/SelectedExerciseContext";
 import { calculatePercentageBreakdown } from "@/lib/percentages";
 import { cn } from "@/lib/utils";
@@ -18,9 +19,11 @@ export function CalculatorTab() {
   const { allExercises } = useCustomExercises();
   const { exercise, setExercise } = useSelectedExercise();
   const { value, update } = useWorkingWeight(exercise);
+  const { getRecord } = usePersonalRecords();
   const [fontSize, setFontSize] = useState<FontSize>("md");
 
   const rows = calculatePercentageBreakdown(value.weight);
+  const personalRecord = getRecord(exercise);
 
   return (
     <div className="space-y-6">
@@ -86,7 +89,7 @@ export function CalculatorTab() {
         </div>
       </div>
 
-      <PercentageGrid rows={rows} fontSize={fontSize} />
+      <PercentageGrid rows={rows} fontSize={fontSize} personalRecord={personalRecord} />
     </div>
   );
 }

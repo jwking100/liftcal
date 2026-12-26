@@ -1,6 +1,7 @@
-import { Target } from "lucide-react";
+import { Target, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PercentageRow } from "@/lib/percentages";
+import type { PersonalRecord } from "@/hooks/usePersonalRecords";
 
 const FONT_SIZE_CLASSES = {
   sm: "text-sm",
@@ -13,9 +14,10 @@ export type FontSize = keyof typeof FONT_SIZE_CLASSES;
 interface PercentageGridProps {
   rows: PercentageRow[];
   fontSize: FontSize;
+  personalRecord?: PersonalRecord | null;
 }
 
-export function PercentageGrid({ rows, fontSize }: PercentageGridProps) {
+export function PercentageGrid({ rows, fontSize, personalRecord }: PercentageGridProps) {
   const hero = rows.find((row) => row.percentage === 100);
   const rest = rows.filter((row) => row.percentage !== 100);
 
@@ -27,7 +29,15 @@ export function PercentageGrid({ rows, fontSize }: PercentageGridProps) {
             <span className="icon-badge">
               <Target className="h-4 w-4" />
             </span>
-            <span className="text-sm font-medium text-muted-foreground">Your working weight</span>
+            <div>
+              <span className="block text-sm font-medium text-muted-foreground">Your working weight</span>
+              {personalRecord && (
+                <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-warning">
+                  <Trophy className="h-3 w-3" />
+                  PR: {personalRecord.weight} kg × {personalRecord.reps}
+                </span>
+              )}
+            </div>
           </div>
           <span className="gradient-text text-3xl font-extrabold tabular-nums sm:text-4xl">
             {hero.weight} kg
