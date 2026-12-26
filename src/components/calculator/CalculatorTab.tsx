@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ALargeSmall } from "lucide-react";
+import { ALargeSmall, Calculator as CalculatorIcon, Percent } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,7 +26,12 @@ export function CalculatorTab() {
     <div className="space-y-6">
       <Card className="glass-card">
         <CardHeader>
-          <CardTitle>Calculator</CardTitle>
+          <CardTitle className="flex items-center gap-2.5">
+            <span className="icon-badge">
+              <CalculatorIcon className="h-4 w-4" />
+            </span>
+            Calculator
+          </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
@@ -61,8 +66,11 @@ export function CalculatorTab() {
       </Card>
 
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Percentage breakdown</h2>
-        <div className="flex items-center gap-1 rounded-md border border-border/60 p-1">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <Percent className="h-4 w-4 text-primary" />
+          Percentage breakdown
+        </h2>
+        <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-card/40 p-1 backdrop-blur-xl">
           <ALargeSmall className="ml-1 h-4 w-4 text-muted-foreground" />
           {FONT_SIZES.map((size) => (
             <Button

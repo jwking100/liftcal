@@ -50,8 +50,10 @@ export default function AuthPage() {
     <div className="flex min-h-svh items-center justify-center p-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex items-center gap-2 text-2xl font-bold">
-            <Dumbbell className="h-7 w-7 text-primary" />
+          <div className="flex items-center gap-2.5 text-2xl font-bold">
+            <span className="icon-badge">
+              <Dumbbell className="h-5 w-5" />
+            </span>
             <span>
               <span className="gradient-text">Lift</span> Calc
             </span>

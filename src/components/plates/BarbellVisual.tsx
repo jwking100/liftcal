@@ -4,14 +4,58 @@ interface BarbellVisualProps {
   perSide: number[];
 }
 
-const VIEW_HEIGHT = 140;
-const CENTER_Y = VIEW_HEIGHT / 2;
+const VIEW_HEIGHT = 160;
+const CENTER_Y = VIEW_HEIGHT / 2 - 6;
 const BAR_HALF_WIDTH = 90;
 const COLLAR_WIDTH = 8;
 const GAP = 1.5;
 
+/** Plates below this thickness are too narrow to fit a legible label. */
+const MIN_LABEL_WIDTH = 10;
+
 function platesWidth(perSide: number[]) {
   return perSide.reduce((sum, plate) => sum + (PLATE_THICKNESS[plate] ?? 10) + GAP, 0);
+}
+
+function platePieces(plate: number, x: number, width: number, height: number, key: string) {
+  const fill = PLATE_COLORS[plate] ?? "#9ca3af";
+  const showLabel = width >= MIN_LABEL_WIDTH;
+  return (
+    <g key={key}>
+      <rect
+        x={x}
+        y={CENTER_Y - height / 2}
+        width={width}
+        height={height}
+        rx={3}
+        fill={fill}
+        stroke="hsl(222 47% 6%)"
+        strokeWidth={1.5}
+      />
+      {/* glossy highlight for a bit of depth */}
+      <rect
+        x={x + width * 0.15}
+        y={CENTER_Y - height / 2 + height * 0.1}
+        width={Math.max(width * 0.3, 1.5)}
+        height={height * 0.3}
+        rx={width * 0.15}
+        fill="white"
+        opacity={0.18}
+      />
+      {showLabel && (
+        <text
+          x={x + width / 2}
+          y={CENTER_Y + height / 2 + 14}
+          textAnchor="middle"
+          fontSize={10}
+          fontWeight={600}
+          fill="hsl(215 20% 65%)"
+        >
+          {plate}
+        </text>
+      )}
+    </g>
+  );
 }
 
 export function BarbellVisual({ perSide }: BarbellVisualProps) {
@@ -24,19 +68,7 @@ export function BarbellVisual({ perSide }: BarbellVisualProps) {
   const rightPlates = perSide.map((plate, index) => {
     const width = PLATE_THICKNESS[plate] ?? 10;
     const height = PLATE_DIAMETERS[plate] ?? 60;
-    const el = (
-      <rect
-        key={`r-${plate}-${index}`}
-        x={xRight}
-        y={CENTER_Y - height / 2}
-        width={width}
-        height={height}
-        rx={3}
-        fill={PLATE_COLORS[plate] ?? "#9ca3af"}
-        stroke="hsl(222 47% 6%)"
-        strokeWidth={1.5}
-      />
-    );
+    const el = platePieces(plate, xRight, width, height, `r-${plate}-${index}`);
     xRight += width + GAP;
     return el;
   });
@@ -48,19 +80,7 @@ export function BarbellVisual({ perSide }: BarbellVisualProps) {
     const width = PLATE_THICKNESS[plate] ?? 10;
     const height = PLATE_DIAMETERS[plate] ?? 60;
     xLeft -= width + GAP;
-    return (
-      <rect
-        key={`l-${plate}-${index}`}
-        x={xLeft + GAP}
-        y={CENTER_Y - height / 2}
-        width={width}
-        height={height}
-        rx={3}
-        fill={PLATE_COLORS[plate] ?? "#9ca3af"}
-        stroke="hsl(222 47% 6%)"
-        strokeWidth={1.5}
-      />
-    );
+    return platePieces(plate, xLeft + GAP, width, height, `l-${plate}-${index}`);
   });
   const leftCollarX = xLeft - COLLAR_WIDTH;
 
@@ -73,8 +93,23 @@ export function BarbellVisual({ perSide }: BarbellVisualProps) {
         role="img"
         aria-label={`Barbell loaded with ${perSide.length} plate${perSide.length === 1 ? "" : "s"} per side`}
       >
+        <defs>
+          <linearGradient id="bar-steel" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="hsl(215 25% 70%)" />
+            <stop offset="45%" stopColor="hsl(215 15% 42%)" />
+            <stop offset="100%" stopColor="hsl(215 20% 30%)" />
+          </linearGradient>
+          <radialGradient id="floor-shadow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="black" stopOpacity={0.45} />
+            <stop offset="100%" stopColor="black" stopOpacity={0} />
+          </radialGradient>
+        </defs>
+
+        {/* floor shadow for depth */}
+        <ellipse cx={centerX} cy={CENTER_Y + 48} rx={totalWidth * 0.4} ry={10} fill="url(#floor-shadow)" />
+
         {/* bar */}
-        <rect x={0} y={CENTER_Y - 5} width={totalWidth} height={10} rx={3} fill="hsl(215 20% 55%)" />
+        <rect x={0} y={CENTER_Y - 5} width={totalWidth} height={10} rx={3} fill="url(#bar-steel)" />
         {/* center knurling marker */}
         <rect x={centerX - 1} y={CENTER_Y - 5} width={2} height={10} fill="hsl(222 47% 6%)" />
 

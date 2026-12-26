@@ -1,3 +1,4 @@
+import { Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PercentageRow } from "@/lib/percentages";
 
@@ -15,22 +16,42 @@ interface PercentageGridProps {
 }
 
 export function PercentageGrid({ rows, fontSize }: PercentageGridProps) {
+  const hero = rows.find((row) => row.percentage === 100);
+  const rest = rows.filter((row) => row.percentage !== 100);
+
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {rows.map((row) => (
-        <div
-          key={row.percentage}
-          className={cn(
-            "glass-card flex flex-col items-center gap-1 p-4",
-            row.percentage === 100 && "border-primary/60 shadow-glow",
-          )}
-        >
-          <span className="text-xs font-medium text-muted-foreground">{row.percentage}%</span>
-          <span className={cn("font-bold tabular-nums", FONT_SIZE_CLASSES[fontSize])}>
-            {row.weight} kg
+    <div className="space-y-3">
+      {hero && (
+        <div className="hero-surface flex items-center justify-between gap-4 p-5">
+          <div className="flex items-center gap-3">
+            <span className="icon-badge">
+              <Target className="h-4 w-4" />
+            </span>
+            <span className="text-sm font-medium text-muted-foreground">Your working weight</span>
+          </div>
+          <span className="gradient-text text-3xl font-extrabold tabular-nums sm:text-4xl">
+            {hero.weight} kg
           </span>
         </div>
-      ))}
+      )}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {rest.map((row) => (
+          <div
+            key={row.percentage}
+            className="glass-card group relative flex flex-col items-center gap-1 overflow-hidden p-4 transition-transform hover:-translate-y-0.5 hover:shadow-card"
+          >
+            <span className="text-xs font-medium text-muted-foreground">{row.percentage}%</span>
+            <span className={cn("font-bold tabular-nums", FONT_SIZE_CLASSES[fontSize])}>
+              {row.weight} kg
+            </span>
+            <span
+              className="absolute inset-x-0 bottom-0 h-1 bg-gradient-primary opacity-70 transition-opacity group-hover:opacity-100"
+              style={{ width: `${row.percentage}%` }}
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

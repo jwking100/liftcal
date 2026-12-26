@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Disc3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,7 +9,7 @@ import { useWorkingWeight } from "@/hooks/useWorkingWeight";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { useSelectedExercise } from "@/contexts/SelectedExerciseContext";
 import { calculatePlates } from "@/lib/plates";
-import { BARBELL_WEIGHT_KG } from "@/lib/constants";
+import { BARBELL_WEIGHT_KG, PLATE_COLORS } from "@/lib/constants";
 import { BarbellVisual } from "./BarbellVisual";
 
 export function PlatesTab() {
@@ -33,7 +34,12 @@ export function PlatesTab() {
     <div className="space-y-6">
       <Card className="glass-card">
         <CardHeader>
-          <CardTitle>Plates</CardTitle>
+          <CardTitle className="flex items-center gap-2.5">
+            <span className="icon-badge">
+              <Disc3 className="h-4 w-4" />
+            </span>
+            Plates
+          </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
@@ -72,31 +78,38 @@ export function PlatesTab() {
         </CardContent>
       </Card>
 
-      <Card className="glass-card">
-        <CardContent className="space-y-4 pt-6">
-          <BarbellVisual perSide={breakdown.perSide} />
+      <div className="hero-surface space-y-5 p-6">
+        <BarbellVisual perSide={breakdown.perSide} />
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {breakdown.perSide.length === 0 ? (
-              <span className="text-sm text-muted-foreground">No plates needed — bar only</span>
-            ) : (
-              breakdown.perSide.map((plate, index) => (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {breakdown.perSide.length === 0 ? (
+            <span className="text-sm text-muted-foreground">No plates needed — bar only</span>
+          ) : (
+            breakdown.perSide.map((plate, index) => (
+              <span
+                key={index}
+                className="flex items-center gap-1.5 rounded-full border border-border/60 bg-secondary/60 py-1 pl-1.5 pr-3 text-sm font-medium tabular-nums"
+              >
                 <span
-                  key={index}
-                  className="rounded-full border border-border/60 bg-secondary px-3 py-1 text-sm font-medium tabular-nums"
-                >
-                  {plate} kg
-                </span>
-              ))
-            )}
-          </div>
+                  className="h-3 w-3 rounded-full ring-1 ring-black/20"
+                  style={{ backgroundColor: PLATE_COLORS[plate] ?? "#9ca3af" }}
+                />
+                {plate} kg
+              </span>
+            ))
+          )}
+        </div>
 
-          <p className="text-center text-sm text-muted-foreground">
-            Total loaded: {breakdown.loadedWeight} kg
-            {breakdown.remainder > 0 && ` (${breakdown.remainder} kg short of target per side)`}
-          </p>
-        </CardContent>
-      </Card>
+        <div className="text-center">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Total loaded</p>
+          <p className="gradient-text text-3xl font-extrabold tabular-nums">{breakdown.loadedWeight} kg</p>
+          {breakdown.remainder > 0 && (
+            <p className="mt-1 text-xs text-warning">
+              {breakdown.remainder} kg short of target per side
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
