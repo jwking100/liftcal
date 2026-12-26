@@ -1,6 +1,13 @@
 import type { WeightUnit } from "./units";
 
-export const CORE_EXERCISES = ["Deadlift", "Bench Press", "Squat", "Strict Press"] as const;
+export const CORE_EXERCISES = [
+  "Deadlift",
+  "Bench Press",
+  "Back Squat",
+  "Front Squat",
+  "Strict Press",
+  "Push Jerk",
+] as const;
 
 export const MAX_WEIGHT_KG = 10000;
 export const MAX_REPS = 1000;
