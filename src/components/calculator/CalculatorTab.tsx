@@ -65,12 +65,12 @@ export function CalculatorTab() {
         </CardContent>
       </Card>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Percent className="h-4 w-4 text-primary" />
           Percentage breakdown
         </h2>
-        <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-card/40 p-1 backdrop-blur-xl">
+        <div className="flex items-center gap-1 self-start rounded-xl border border-border/60 bg-card/40 p-1 backdrop-blur-xl">
           <ALargeSmall className="ml-1 h-4 w-4 text-muted-foreground" />
           {FONT_SIZES.map((size) => (
             <Button

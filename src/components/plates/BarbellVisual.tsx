@@ -45,11 +45,11 @@ function platePieces(plate: number, x: number, width: number, height: number, ke
       {showLabel && (
         <text
           x={x + width / 2}
-          y={CENTER_Y + height / 2 + 14}
+          y={CENTER_Y + height / 2 + 15}
           textAnchor="middle"
-          fontSize={10}
-          fontWeight={600}
-          fill="hsl(215 20% 65%)"
+          fontSize={11}
+          fontWeight={700}
+          fill="hsl(210 40% 92%)"
         >
           {plate}
         </text>
