@@ -18,6 +18,7 @@ import {
 import { ExerciseSelect } from "@/components/ExerciseSelect";
 import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { useWorkoutHistory, type Workout } from "@/hooks/useWorkoutHistory";
+import { useWeightUnit } from "@/contexts/WeightUnitContext";
 import { findPrIndices } from "@/lib/pr";
 import { ProgressChart } from "./ProgressChart";
 import { EditWorkoutDialog } from "./EditWorkoutDialog";
@@ -25,6 +26,7 @@ import { EditWorkoutDialog } from "./EditWorkoutDialog";
 export function HistoryTab() {
   const { allExercises } = useCustomExercises();
   const { workouts, deleteWorkout } = useWorkoutHistory();
+  const { unit, toDisplay } = useWeightUnit();
   const [exercise, setExercise] = useState(allExercises[0]);
   const [editing, setEditing] = useState<Workout | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -87,7 +89,7 @@ export function HistoryTab() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-medium tabular-nums">
-                        {Number(workout.weight)} kg × {workout.reps}
+                        {toDisplay(Number(workout.weight))} {unit} × {workout.reps}
                       </span>
                       {prIndices.has(index) && (
                         <span className="flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">

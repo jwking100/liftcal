@@ -9,6 +9,7 @@ import {
 } from "recharts";
 import type { Workout } from "@/hooks/useWorkoutHistory";
 import { findPrIndices } from "@/lib/pr";
+import { useWeightUnit } from "@/contexts/WeightUnitContext";
 
 interface ProgressChartProps {
   workouts: Workout[];
@@ -23,6 +24,7 @@ function formatDate(value: string) {
 }
 
 export function ProgressChart({ workouts }: ProgressChartProps) {
+  const { unit, toDisplay } = useWeightUnit();
   const ascending = [...workouts].sort(
     (a, b) => new Date(a.performed_at).getTime() - new Date(b.performed_at).getTime(),
   );
@@ -30,7 +32,7 @@ export function ProgressChart({ workouts }: ProgressChartProps) {
 
   const data = ascending.map((workout, index) => ({
     date: workout.performed_at,
-    weight: Number(workout.weight),
+    weight: toDisplay(Number(workout.weight)),
     reps: workout.reps,
     isPr: prIndices.has(index),
   }));
@@ -62,7 +64,7 @@ export function ProgressChart({ workouts }: ProgressChartProps) {
             tick={{ fill: "hsl(215 20% 65%)", fontSize: 12 }}
             tickLine={false}
             axisLine={false}
-            unit="kg"
+            unit={unit}
           />
           <Tooltip
             contentStyle={{
@@ -73,7 +75,7 @@ export function ProgressChart({ workouts }: ProgressChartProps) {
             }}
             labelFormatter={(value) => formatDate(value as string)}
             formatter={(value, _name, item) => [
-              `${value} kg × ${item.payload.reps} reps${item.payload.isPr ? "  ★ PR" : ""}`,
+              `${value} ${unit} × ${item.payload.reps} reps${item.payload.isPr ? "  ★ PR" : ""}`,
               "Logged",
             ]}
           />

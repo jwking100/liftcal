@@ -7,14 +7,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { ExerciseSelect } from "@/components/ExerciseSelect";
+import { WeightInput } from "@/components/WeightInput";
 import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { usePersonalRecords } from "@/hooks/usePersonalRecords";
+import { useWeightUnit } from "@/contexts/WeightUnitContext";
 import { prOverrideSchema, type PrOverrideInput } from "@/lib/validation";
 import { todayIsoDate } from "@/lib/image";
 
 export function PersonalRecordsSection() {
   const { allExercises } = useCustomExercises();
   const { getRecord, setOverride, clearOverride } = usePersonalRecords();
+  const { unit, toDisplay } = useWeightUnit();
   const [exercise, setExercise] = useState(allExercises[0] ?? "");
   const record = getRecord(exercise);
 
@@ -22,6 +25,7 @@ export function PersonalRecordsSection() {
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<PrOverrideInput>({
     resolver: zodResolver(prOverrideSchema),
@@ -65,7 +69,7 @@ export function PersonalRecordsSection() {
 
         {record && (
           <p className="text-sm text-muted-foreground">
-            Current: {Number(record.weight)} kg × {record.reps} reps on{" "}
+            Current: {toDisplay(Number(record.weight))} {unit} × {record.reps} reps on{" "}
             {new Date(record.achieved_at).toLocaleDateString()}
             {record.manual_override ? " (manually set)" : " (auto-detected)"}
           </p>
@@ -73,14 +77,8 @@ export function PersonalRecordsSection() {
 
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
-            <Label htmlFor="pr-weight">Weight (kg)</Label>
-            <Input
-              id="pr-weight"
-              type="number"
-              min={0}
-              max={10000}
-              {...register("weight", { valueAsNumber: true })}
-            />
+            <Label htmlFor="pr-weight">Weight ({unit})</Label>
+            <WeightInput id="pr-weight" control={control} name="weight" />
             {errors.weight && <p className="text-sm text-destructive">{errors.weight.message}</p>}
           </div>
           <div className="space-y-2">

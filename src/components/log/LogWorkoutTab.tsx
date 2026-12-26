@@ -8,8 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { ExerciseSelect } from "@/components/ExerciseSelect";
+import { WeightInput } from "@/components/WeightInput";
 import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { useWorkoutHistory } from "@/hooks/useWorkoutHistory";
+import { useWeightUnit } from "@/contexts/WeightUnitContext";
 import { workoutLogSchema, type WorkoutLogInput } from "@/lib/validation";
 import { todayIsoDate } from "@/lib/image";
 import { PhotoScanner } from "./PhotoScanner";
@@ -17,6 +19,7 @@ import { PhotoScanner } from "./PhotoScanner";
 export function LogWorkoutTab() {
   const { allExercises } = useCustomExercises();
   const { logWorkout } = useWorkoutHistory();
+  const { unit } = useWeightUnit();
   const {
     register,
     handleSubmit,
@@ -115,15 +118,8 @@ export function LogWorkoutTab() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="log-weight">Weight (kg)</Label>
-                <Input
-                  id="log-weight"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={10000}
-                  {...register("weight", { valueAsNumber: true })}
-                />
+                <Label htmlFor="log-weight">Weight ({unit})</Label>
+                <WeightInput id="log-weight" control={control} name="weight" />
                 {errors.weight && <p className="text-sm text-destructive">{errors.weight.message}</p>}
               </div>
 

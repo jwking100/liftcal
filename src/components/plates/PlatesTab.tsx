@@ -9,21 +9,33 @@ import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { useWorkingWeight } from "@/hooks/useWorkingWeight";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { useSelectedExercise } from "@/contexts/SelectedExerciseContext";
+import { useWeightUnit } from "@/contexts/WeightUnitContext";
 import { calculatePlates } from "@/lib/plates";
-import { BARBELL_WEIGHT_KG, PLATE_COLORS } from "@/lib/constants";
+import { maxWeightForUnit } from "@/lib/units";
+import {
+  BAR_WEIGHT_OPTIONS_BY_UNIT,
+  DEFAULT_BAR_WEIGHT_BY_UNIT,
+  MAX_WEIGHT_KG,
+  PLATE_COLORS_BY_UNIT,
+  PLATE_WEIGHTS_BY_UNIT,
+} from "@/lib/constants";
 import { BarbellVisual } from "./BarbellVisual";
-
-const BAR_WEIGHT_OPTIONS_KG = [15, 20] as const;
 
 export function PlatesTab() {
   const { allExercises } = useCustomExercises();
   const { exercise, setExercise } = useSelectedExercise();
   const { value, update } = useWorkingWeight(exercise);
-  const [barWeight, setBarWeight] = useState(BARBELL_WEIGHT_KG);
+  const { unit, toDisplay, fromDisplay } = useWeightUnit();
+  const [barWeight, setBarWeight] = useState(DEFAULT_BAR_WEIGHT_BY_UNIT[unit]);
   const vibrate = useHapticFeedback();
   const lastKeyRef = useRef<string | null>(null);
 
-  const breakdown = calculatePlates(value.weight, barWeight);
+  useEffect(() => {
+    setBarWeight(DEFAULT_BAR_WEIGHT_BY_UNIT[unit]);
+  }, [unit]);
+
+  const displayWeight = toDisplay(value.weight);
+  const breakdown = calculatePlates(displayWeight, barWeight, PLATE_WEIGHTS_BY_UNIT[unit]);
   const breakdownKey = breakdown.perSide.join(",");
 
   useEffect(() => {
@@ -55,27 +67,27 @@ export function PlatesTab() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="plates-weight">Total weight (kg)</Label>
+            <Label htmlFor="plates-weight">Total weight ({unit})</Label>
             <Input
               id="plates-weight"
               type="number"
               inputMode="decimal"
               min={0}
-              max={10000}
-              value={value.weight}
-              onChange={(e) => update({ ...value, weight: Number(e.target.value) })}
+              max={maxWeightForUnit(MAX_WEIGHT_KG, unit)}
+              value={displayWeight}
+              onChange={(e) => update({ ...value, weight: fromDisplay(Number(e.target.value)) })}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="bar-weight">Bar weight (kg)</Label>
+            <Label htmlFor="bar-weight">Bar weight ({unit})</Label>
             <Select value={String(barWeight)} onValueChange={(v) => setBarWeight(Number(v))}>
               <SelectTrigger id="bar-weight">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {BAR_WEIGHT_OPTIONS_KG.map((weight) => (
+                {BAR_WEIGHT_OPTIONS_BY_UNIT[unit].map((weight) => (
                   <SelectItem key={weight} value={String(weight)}>
-                    {weight} kg
+                    {weight} {unit}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -98,9 +110,9 @@ export function PlatesTab() {
               >
                 <span
                   className="h-3 w-3 rounded-full ring-1 ring-black/20"
-                  style={{ backgroundColor: PLATE_COLORS[plate] ?? "#9ca3af" }}
+                  style={{ backgroundColor: PLATE_COLORS_BY_UNIT[unit][plate] ?? "#9ca3af" }}
                 />
-                {plate} kg
+                {plate} {unit}
               </span>
             ))
           )}
@@ -108,10 +120,12 @@ export function PlatesTab() {
 
         <div className="text-center">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Total loaded</p>
-          <p className="gradient-text text-3xl font-extrabold tabular-nums">{breakdown.loadedWeight} kg</p>
+          <p className="gradient-text text-3xl font-extrabold tabular-nums">
+            {breakdown.loadedWeight} {unit}
+          </p>
           {breakdown.remainder > 0 && (
             <p className="mt-1 text-xs text-warning">
-              {breakdown.remainder} kg short of target per side
+              {breakdown.remainder} {unit} short of target per side
             </p>
           )}
         </div>

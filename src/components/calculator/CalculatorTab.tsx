@@ -9,7 +9,10 @@ import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { useWorkingWeight } from "@/hooks/useWorkingWeight";
 import { usePersonalRecords } from "@/hooks/usePersonalRecords";
 import { useSelectedExercise } from "@/contexts/SelectedExerciseContext";
+import { useWeightUnit } from "@/contexts/WeightUnitContext";
 import { calculatePercentageBreakdown } from "@/lib/percentages";
+import { maxWeightForUnit } from "@/lib/units";
+import { MAX_WEIGHT_KG } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { PercentageGrid, type FontSize } from "./PercentageGrid";
 
@@ -20,6 +23,7 @@ export function CalculatorTab() {
   const { exercise, setExercise } = useSelectedExercise();
   const { value, update } = useWorkingWeight(exercise);
   const { getRecord } = usePersonalRecords();
+  const { unit, toDisplay, fromDisplay } = useWeightUnit();
   const [fontSize, setFontSize] = useState<FontSize>("md");
 
   const rows = calculatePercentageBreakdown(value.weight);
@@ -42,15 +46,15 @@ export function CalculatorTab() {
             <ExerciseSelect id="exercise" exercises={allExercises} value={exercise} onChange={setExercise} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="weight">Weight (kg)</Label>
+            <Label htmlFor="weight">Weight ({unit})</Label>
             <Input
               id="weight"
               type="number"
               inputMode="decimal"
               min={0}
-              max={10000}
-              value={value.weight}
-              onChange={(e) => update({ ...value, weight: Number(e.target.value) })}
+              max={maxWeightForUnit(MAX_WEIGHT_KG, unit)}
+              value={toDisplay(value.weight)}
+              onChange={(e) => update({ ...value, weight: fromDisplay(Number(e.target.value)) })}
             />
           </div>
           <div className="space-y-2">

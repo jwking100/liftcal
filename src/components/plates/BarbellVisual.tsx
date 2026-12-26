@@ -1,4 +1,5 @@
-import { PLATE_COLORS, PLATE_DIAMETERS, PLATE_THICKNESS } from "@/lib/constants";
+import { PLATE_COLORS_BY_UNIT, PLATE_DIAMETERS_BY_UNIT, PLATE_THICKNESS_BY_UNIT } from "@/lib/constants";
+import { useWeightUnit } from "@/contexts/WeightUnitContext";
 
 interface BarbellVisualProps {
   perSide: number[];
@@ -13,12 +14,19 @@ const GAP = 1.5;
 /** Plates below this thickness are too narrow to fit a legible label. */
 const MIN_LABEL_WIDTH = 10;
 
-function platesWidth(perSide: number[]) {
-  return perSide.reduce((sum, plate) => sum + (PLATE_THICKNESS[plate] ?? 10) + GAP, 0);
+function platesWidth(perSide: number[], thicknessMap: Record<number, number>) {
+  return perSide.reduce((sum, plate) => sum + (thicknessMap[plate] ?? 10) + GAP, 0);
 }
 
-function platePieces(plate: number, x: number, width: number, height: number, key: string) {
-  const fill = PLATE_COLORS[plate] ?? "#9ca3af";
+function platePieces(
+  plate: number,
+  x: number,
+  width: number,
+  height: number,
+  key: string,
+  colorMap: Record<number, string>,
+) {
+  const fill = colorMap[plate] ?? "#9ca3af";
   const showLabel = width >= MIN_LABEL_WIDTH;
   return (
     <g key={key}>
@@ -59,16 +67,21 @@ function platePieces(plate: number, x: number, width: number, height: number, ke
 }
 
 export function BarbellVisual({ perSide }: BarbellVisualProps) {
-  const sleeveWidth = platesWidth(perSide) + COLLAR_WIDTH + 10;
+  const { unit } = useWeightUnit();
+  const colors = PLATE_COLORS_BY_UNIT[unit];
+  const diameters = PLATE_DIAMETERS_BY_UNIT[unit];
+  const thickness = PLATE_THICKNESS_BY_UNIT[unit];
+
+  const sleeveWidth = platesWidth(perSide, thickness) + COLLAR_WIDTH + 10;
   const centerX = BAR_HALF_WIDTH + sleeveWidth;
   const totalWidth = centerX * 2;
 
   // Right side: innermost plate first (closest to bar), building outward.
   let xRight = centerX + BAR_HALF_WIDTH;
   const rightPlates = perSide.map((plate, index) => {
-    const width = PLATE_THICKNESS[plate] ?? 10;
-    const height = PLATE_DIAMETERS[plate] ?? 60;
-    const el = platePieces(plate, xRight, width, height, `r-${plate}-${index}`);
+    const width = thickness[plate] ?? 10;
+    const height = diameters[plate] ?? 60;
+    const el = platePieces(plate, xRight, width, height, `r-${plate}-${index}`, colors);
     xRight += width + GAP;
     return el;
   });
@@ -77,10 +90,10 @@ export function BarbellVisual({ perSide }: BarbellVisualProps) {
   // Left side mirrors the right side.
   let xLeft = centerX - BAR_HALF_WIDTH;
   const leftPlates = perSide.map((plate, index) => {
-    const width = PLATE_THICKNESS[plate] ?? 10;
-    const height = PLATE_DIAMETERS[plate] ?? 60;
+    const width = thickness[plate] ?? 10;
+    const height = diameters[plate] ?? 60;
     xLeft -= width + GAP;
-    return platePieces(plate, xLeft + GAP, width, height, `l-${plate}-${index}`);
+    return platePieces(plate, xLeft + GAP, width, height, `l-${plate}-${index}`, colors);
   });
   const leftCollarX = xLeft - COLLAR_WIDTH;
 

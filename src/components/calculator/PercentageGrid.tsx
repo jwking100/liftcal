@@ -1,4 +1,5 @@
 import { Target, Trophy } from "lucide-react";
+import { useWeightUnit } from "@/contexts/WeightUnitContext";
 import { cn } from "@/lib/utils";
 import type { PercentageRow } from "@/lib/percentages";
 import type { PersonalRecord } from "@/hooks/usePersonalRecords";
@@ -18,6 +19,7 @@ interface PercentageGridProps {
 }
 
 export function PercentageGrid({ rows, fontSize, personalRecord }: PercentageGridProps) {
+  const { unit, toDisplay } = useWeightUnit();
   const hero = rows.find((row) => row.percentage === 100);
   const rest = rows.filter((row) => row.percentage !== 100);
 
@@ -34,13 +36,13 @@ export function PercentageGrid({ rows, fontSize, personalRecord }: PercentageGri
               {personalRecord && (
                 <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-warning">
                   <Trophy className="h-3 w-3" />
-                  PR: {personalRecord.weight} kg × {personalRecord.reps}
+                  PR: {toDisplay(Number(personalRecord.weight))} {unit} × {personalRecord.reps}
                 </span>
               )}
             </div>
           </div>
           <span className="gradient-text text-3xl font-extrabold tabular-nums sm:text-4xl">
-            {hero.weight} kg
+            {toDisplay(hero.weight)} {unit}
           </span>
         </div>
       )}
@@ -53,7 +55,7 @@ export function PercentageGrid({ rows, fontSize, personalRecord }: PercentageGri
           >
             <span className="text-xs font-medium text-muted-foreground">{row.percentage}%</span>
             <span className={cn("font-bold tabular-nums", FONT_SIZE_CLASSES[fontSize])}>
-              {row.weight} kg
+              {toDisplay(row.weight)} {unit}
             </span>
             <span
               className="absolute inset-x-0 bottom-0 h-1 bg-gradient-primary opacity-70 transition-opacity group-hover:opacity-100"

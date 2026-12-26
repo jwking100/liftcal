@@ -12,8 +12,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { WeightInput } from "@/components/WeightInput";
 import type { Workout } from "@/hooks/useWorkoutHistory";
 import { useWorkoutHistory } from "@/hooks/useWorkoutHistory";
+import { useWeightUnit } from "@/contexts/WeightUnitContext";
 import { workoutLogSchema, type WorkoutLogInput } from "@/lib/validation";
 import { todayIsoDate } from "@/lib/image";
 
@@ -24,9 +26,11 @@ interface EditWorkoutDialogProps {
 
 export function EditWorkoutDialog({ workout, onOpenChange }: EditWorkoutDialogProps) {
   const { updateWorkout } = useWorkoutHistory();
+  const { unit } = useWeightUnit();
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<WorkoutLogInput>({
     resolver: zodResolver(workoutLogSchema),
@@ -82,14 +86,8 @@ export function EditWorkoutDialog({ workout, onOpenChange }: EditWorkoutDialogPr
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-weight">Weight (kg)</Label>
-              <Input
-                id="edit-weight"
-                type="number"
-                min={0}
-                max={10000}
-                {...register("weight", { valueAsNumber: true })}
-              />
+              <Label htmlFor="edit-weight">Weight ({unit})</Label>
+              <WeightInput id="edit-weight" control={control} name="weight" />
               {errors.weight && <p className="text-sm text-destructive">{errors.weight.message}</p>}
             </div>
             <div className="space-y-2">

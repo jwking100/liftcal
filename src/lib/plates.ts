@@ -8,12 +8,16 @@ export interface PlateBreakdown {
 }
 
 /** Greedy-fills one side of the bar with the largest plates available. */
-export function calculatePlates(totalWeight: number, barWeight: number = BARBELL_WEIGHT_KG): PlateBreakdown {
+export function calculatePlates(
+  totalWeight: number,
+  barWeight: number = BARBELL_WEIGHT_KG,
+  availablePlates: readonly number[] = PLATE_WEIGHTS_KG,
+): PlateBreakdown {
   const weightPerSide = Math.max(0, (totalWeight - barWeight) / 2);
   const perSide: number[] = [];
   let remaining = weightPerSide;
 
-  for (const plate of PLATE_WEIGHTS_KG) {
+  for (const plate of availablePlates) {
     while (remaining + 1e-9 >= plate) {
       perSide.push(plate);
       remaining -= plate;
