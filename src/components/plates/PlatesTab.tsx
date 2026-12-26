@@ -3,6 +3,7 @@ import { Disc3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ExerciseSelect } from "@/components/ExerciseSelect";
 import { useCustomExercises } from "@/hooks/useCustomExercises";
 import { useWorkingWeight } from "@/hooks/useWorkingWeight";
@@ -11,6 +12,8 @@ import { useSelectedExercise } from "@/contexts/SelectedExerciseContext";
 import { calculatePlates } from "@/lib/plates";
 import { BARBELL_WEIGHT_KG, PLATE_COLORS } from "@/lib/constants";
 import { BarbellVisual } from "./BarbellVisual";
+
+const BAR_WEIGHT_OPTIONS_KG = [15, 20] as const;
 
 export function PlatesTab() {
   const { allExercises } = useCustomExercises();
@@ -65,15 +68,18 @@ export function PlatesTab() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="bar-weight">Bar weight (kg)</Label>
-            <Input
-              id="bar-weight"
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={100}
-              value={barWeight}
-              onChange={(e) => setBarWeight(Number(e.target.value))}
-            />
+            <Select value={String(barWeight)} onValueChange={(v) => setBarWeight(Number(v))}>
+              <SelectTrigger id="bar-weight">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {BAR_WEIGHT_OPTIONS_KG.map((weight) => (
+                  <SelectItem key={weight} value={String(weight)}>
+                    {weight} kg
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </CardContent>
       </Card>
