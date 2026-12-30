@@ -1,9 +1,5 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { requireUser } from "../_shared/auth.ts";
+import { corsHeaders, parseImageDataUrl, readJson } from "../_shared/http.ts";
 
 const ANTHROPIC_MODEL = "claude-haiku-4-5-20251001";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -31,19 +27,18 @@ const EXTRACT_TOOL = {
   },
 };
 
-function parseDataUrl(dataUrl: string): { mediaType: string; base64: string } | null {
-  const match = /^data:([^;]+);base64,(.+)$/.exec(dataUrl);
-  if (!match) return null;
-  return { mediaType: match[1], base64: match[2] };
-}
-
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { image } = await req.json();
+    const auth = await requireUser(req);
+    if ("error" in auth) return auth.error;
+
+    const input = await readJson(req, 8 * 1024 * 1024);
+    if ("error" in input) return input.error;
+    const { image } = input.body;
 
     if (!image || typeof image !== "string") {
       return new Response(JSON.stringify({ error: "Missing 'image' (base64 data URL) in request body" }), {
@@ -52,9 +47,9 @@ serve(async (req) => {
       });
     }
 
-    const parsedImage = parseDataUrl(image);
+    const parsedImage = parseImageDataUrl(image);
     if (!parsedImage) {
-      return new Response(JSON.stringify({ error: "Image must be a base64 data URL" }), {
+      return new Response(JSON.stringify({ error: "Use a JPEG, PNG, WebP or GIF image under 5MB" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -67,6 +62,9 @@ serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    const refused = await auth.useQuota("photo_scan");
+    if (refused) return refused;
 
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -121,7 +119,7 @@ serve(async (req) => {
     }
 
     const data = await response.json();
-    const toolUse = data.content?.find((block) => block.type === "tool_use");
+    const toolUse = data.content?.find((block: { type: string }) => block.type === "tool_use");
 
     if (!toolUse?.input) {
       return new Response(JSON.stringify({ error: "Could not extract workout data from image" }), {

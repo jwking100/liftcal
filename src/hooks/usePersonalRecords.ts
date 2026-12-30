@@ -61,15 +61,9 @@ export function usePersonalRecords() {
 
     if (error) return { error: error.message };
 
-    // Flipping the flag alone leaves whatever value was there (possibly a
-    // fabricated manual entry); recompute it from real workout_history.
-    const { error: recomputeError } = await supabase.rpc("recompute_personal_record", {
-      p_user_id: user.id,
-      p_exercise: exercise,
-    });
-
+    // A database trigger recomputes the record from real workout_history.
     await refresh();
-    return { error: recomputeError?.message ?? null };
+    return { error: null };
   };
 
   const getRecord = (exercise: string) => records.find((r) => r.exercise === exercise) ?? null;

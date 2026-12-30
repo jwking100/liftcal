@@ -1,9 +1,5 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { requireUser } from "../_shared/auth.ts";
+import { corsHeaders, parseImageDataUrl, readJson } from "../_shared/http.ts";
 
 const ANTHROPIC_MODEL = "claude-haiku-4-5-20251001";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -122,20 +118,19 @@ const ANALYZE_TOOL = {
   },
 };
 
-function parseDataUrl(dataUrl: string): { mediaType: string; base64: string } | null {
-  const match = /^data:([^;]+);base64,(.+)$/.exec(dataUrl);
-  if (!match) return null;
-  return { mediaType: match[1], base64: match[2] };
-}
-
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { exercise: rawExercise, frames } = await req.json();
-    const providedExercise = typeof rawExercise === "string" ? rawExercise.trim() : "";
+    const auth = await requireUser(req);
+    if ("error" in auth) return auth.error;
+
+    const input = await readJson(req, 20 * 1024 * 1024);
+    if ("error" in input) return input.error;
+    const { exercise: rawExercise, frames } = input.body;
+    const providedExercise = typeof rawExercise === "string" ? rawExercise.trim().slice(0, 100) : "";
 
     if (!Array.isArray(frames) || frames.length === 0) {
       return new Response(JSON.stringify({ error: "No video frames were provided" }), {
@@ -151,9 +146,7 @@ serve(async (req) => {
       });
     }
 
-    const parsedFrames = frames.map((frame: unknown) =>
-      typeof frame === "string" ? parseDataUrl(frame) : null,
-    );
+    const parsedFrames = frames.map(parseImageDataUrl);
     if (parsedFrames.some((frame) => !frame)) {
       return new Response(JSON.stringify({ error: "One or more frames were not valid images" }), {
         status: 400,
@@ -168,6 +161,9 @@ serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    const refused = await auth.useQuota("form_check");
+    if (refused) return refused;
 
     const imageContent = parsedFrames.flatMap((frame, index) => [
       { type: "text", text: `Frame ${index + 1} of ${parsedFrames.length}:` },
@@ -228,7 +224,7 @@ serve(async (req) => {
       }
 
       const identifyData = await identifyResponse.json();
-      const identifyToolUse = identifyData.content?.find((block) => block.type === "tool_use");
+      const identifyToolUse = identifyData.content?.find((block: { type: string }) => block.type === "tool_use");
 
       if (!identifyToolUse?.input) {
         return new Response(JSON.stringify({ error: "Could not identify the exercise in that video" }), {
@@ -307,7 +303,7 @@ serve(async (req) => {
     }
 
     const data = await response.json();
-    const toolUse = data.content?.find((block) => block.type === "tool_use");
+    const toolUse = data.content?.find((block: { type: string }) => block.type === "tool_use");
 
     if (!toolUse?.input) {
       return new Response(JSON.stringify({ error: "Could not analyze that video" }), {

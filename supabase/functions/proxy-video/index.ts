@@ -1,40 +1,22 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { requireUser } from "../_shared/auth.ts";
+import { corsHeaders, readJson, readLimited } from "../_shared/http.ts";
+import { safeFetch } from "../_shared/safeFetch.ts";
 
 const MAX_VIDEO_BYTES = 15 * 1024 * 1024; // keep the base64 JSON response well under function limits
 const FETCH_TIMEOUT_MS = 20_000;
 
-// Minimal SSRF guard: block requests to loopback/private/link-local hosts.
-// This is defense in depth, not a substitute for network-level isolation.
-function isBlockedHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (host === "localhost" || host === "0.0.0.0" || host === "::1") return true;
-
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (a === 127) return true; // loopback
-    if (a === 10) return true; // private
-    if (a === 172 && b >= 16 && b <= 31) return true; // private
-    if (a === 192 && b === 168) return true; // private
-    if (a === 169 && b === 254) return true; // link-local / cloud metadata
-  }
-
-  if (host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80")) return true; // IPv6 private/link-local
-  return false;
-}
-
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { url } = await req.json();
+    const auth = await requireUser(req);
+    if ("error" in auth) return auth.error;
+
+    const input = await readJson(req, 4 * 1024);
+    if ("error" in input) return input.error;
+    const { url } = input.body;
 
     if (!url || typeof url !== "string") {
       return new Response(JSON.stringify({ error: "Missing 'url' in request body" }), {
@@ -53,33 +35,34 @@ serve(async (req) => {
       });
     }
 
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return new Response(JSON.stringify({ error: "Only http(s) video URLs are supported" }), {
+    if (parsed.protocol !== "https:") {
+      return new Response(JSON.stringify({ error: "Only https:// video links are supported" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    if (isBlockedHost(parsed.hostname)) {
-      return new Response(JSON.stringify({ error: "That URL isn't allowed" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    const refused = await auth.useQuota("video_fetch");
+    if (refused) return refused;
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    // One timeout covering redirects, headers and the whole download.
+    const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
 
-    let response: Response;
+    let response: Response | null;
     try {
-      response = await fetch(parsed, { signal: controller.signal });
+      response = await safeFetch(parsed, signal);
     } catch {
       return new Response(JSON.stringify({ error: "Could not reach that URL" }), {
         status: 502,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
-    } finally {
-      clearTimeout(timeout);
+    }
+
+    if (!response) {
+      return new Response(JSON.stringify({ error: "That URL isn't allowed" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     if (!response.ok) {
@@ -97,16 +80,8 @@ serve(async (req) => {
       );
     }
 
-    const contentLength = Number(response.headers.get("content-length") ?? "0");
-    if (contentLength > MAX_VIDEO_BYTES) {
-      return new Response(
-        JSON.stringify({ error: "That video is too large — please use a clip under 15MB" }),
-        { status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
-
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > MAX_VIDEO_BYTES) {
+    const bytes = await readLimited(response, MAX_VIDEO_BYTES);
+    if (!bytes) {
       return new Response(
         JSON.stringify({ error: "That video is too large — please use a clip under 15MB" }),
         { status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" } },

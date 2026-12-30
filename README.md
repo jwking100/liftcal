@@ -18,8 +18,10 @@ npm run dev
 
 1. Create a Supabase project.
 2. Apply the schema: `supabase db push` (or run `supabase/migrations/*.sql` directly in the SQL editor).
-3. Deploy the edge function: `supabase functions deploy extract-workout-from-image`.
-4. Set the `ANTHROPIC_API_KEY` secret for the edge function: `supabase secrets set ANTHROPIC_API_KEY=sk-ant-...` (used by the photo scanner to call the Claude API directly).
+3. Deploy the edge functions (after step 2, which creates the daily usage limits): `supabase functions deploy`. The functions refuse every request until that migration is in place. When updating an existing project, run `supabase migration list` first: if the local and remote versions differ, `db push` will not work until they are reconciled with `supabase migration repair`.
+4. Set the `ANTHROPIC_API_KEY` secret for the edge function: `supabase secrets set ANTHROPIC_API_KEY=sk-ant-...` (used by the photo scanner and form check to call the Claude API directly).
+
+The AI functions need a signed-in user and share a daily limit across all users, set in `consume_ai_quota()`. For a personal deployment, also turn off new sign-ups in the Supabase dashboard.
 
 ## Guest mode
 
