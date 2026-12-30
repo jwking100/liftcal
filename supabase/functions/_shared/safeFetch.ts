@@ -41,7 +41,8 @@ export const resolveHost: Resolver = async (hostname) => {
 };
 
 export async function isSafeUrl(url: URL, resolve: Resolver = resolveHost): Promise<boolean> {
-  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  // HTTPS only: see the note on safeFetch.
+  if (url.protocol !== "https:") return false;
   if (url.username || url.password || url.port) return false;
 
   const host = url.hostname;
@@ -57,8 +58,9 @@ export async function isSafeUrl(url: URL, resolve: Resolver = resolveHost): Prom
 
 /**
  * Follows redirects by hand so every hop is checked. Returns null if any hop is
- * not allowed. Note: fetch() resolves DNS again itself, so a host that changes
- * its answer between the two lookups is not covered here.
+ * not allowed. fetch() resolves DNS again itself, so a host could change its
+ * answer between the two lookups. Requiring HTTPS covers that: the internal
+ * server it pointed at would need a valid certificate for the original hostname.
  */
 export async function safeFetch(
   start: URL,

@@ -35,6 +35,13 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (parsed.protocol !== "https:") {
+      return new Response(JSON.stringify({ error: "Only https:// video links are supported" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const refused = await auth.useQuota("video_fetch");
     if (refused) return refused;
 

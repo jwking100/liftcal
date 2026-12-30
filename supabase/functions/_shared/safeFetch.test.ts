@@ -10,25 +10,35 @@ const resolve = (host: string) =>
 
 Deno.test("blocks internal addresses", async () => {
   for (const url of [
-    "http://127.0.0.1/", "http://2130706433/", "http://169.254.169.254/", "http://[::1]/",
-    "http://[::ffff:127.0.0.1]/", "http://[fd00::1]/", "http://internal.example/",
-    "file:///etc/passwd", "http://example.com:6379/",
+    "https://127.0.0.1/", "https://2130706433/", "https://169.254.169.254/", "https://[::1]/",
+    "https://[::ffff:127.0.0.1]/", "https://[fd00::1]/", "https://internal.example/",
+    "file:///etc/passwd", "https://example.com:6379/",
   ]) {
     equal(await isSafeUrl(new URL(url), resolve), false, url);
   }
 });
 
 Deno.test("allows public hosts, including names starting fc or fd", async () => {
-  for (const url of ["https://example.com/a.mp4", "https://fdn.example.com/a.mp4", "http://[2606:4700::1111]/"]) {
+  for (const url of ["https://example.com/a.mp4", "https://fdn.example.com/a.mp4", "https://[2606:4700::1111]/"]) {
     equal(await isSafeUrl(new URL(url), resolve), true, url);
   }
 });
 
 Deno.test("checks every redirect", async () => {
-  const fetcher = (() =>
-    Promise.resolve(new Response(null, { status: 302, headers: { location: "http://127.0.0.1/" } }))) as typeof fetch;
-  const result = await safeFetch(new URL("https://example.com/"), AbortSignal.timeout(1000), resolve, fetcher);
-  equal(result, null);
+  for (const location of ["https://127.0.0.1/", "https://internal.example/", "http://example.com/"]) {
+    let calls = 0;
+    const fetcher = (() => {
+      calls++;
+      return Promise.resolve(new Response(null, { status: 302, headers: { location } }));
+    }) as typeof fetch;
+    const result = await safeFetch(new URL("https://example.com/"), AbortSignal.timeout(1000), resolve, fetcher);
+    equal(result, null, location);
+    equal(calls, 1, `${location} requests made`);
+  }
+});
+
+Deno.test("refuses plain http, which DNS rebinding could exploit", async () => {
+  equal(await isSafeUrl(new URL("http://example.com/a.mp4"), resolve), false);
 });
 
 Deno.test("stops reading oversized bodies", async () => {

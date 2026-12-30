@@ -1,5 +1,7 @@
 export const MAX_VIDEO_DURATION_SECONDS = 180;
 export const DEFAULT_FRAME_COUNT = 10;
+/** Longest side of a frame. Keeps 4K clips under the edge function's upload limit. */
+const MAX_FRAME_EDGE = 1568;
 
 export interface VideoFrames {
   frames: string[];
@@ -35,8 +37,11 @@ export async function extractVideoFrames(
     }
 
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
+    const width = video.videoWidth || 640;
+    const height = video.videoHeight || 480;
+    const scale = Math.min(1, MAX_FRAME_EDGE / Math.max(width, height));
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Could not process video frames");
 

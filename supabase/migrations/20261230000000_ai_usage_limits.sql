@@ -1,4 +1,6 @@
--- Per-user daily limits for the edge functions that cost money.
+-- Daily limits for the edge functions that cost money. Uses are recorded per
+-- user, but the limit is shared by everyone, so opening extra accounts does not
+-- buy extra uses.
 create table public.ai_usage (
   user_id uuid not null references auth.users(id) on delete cascade,
   kind text not null,
@@ -22,20 +24,27 @@ declare
     when 'photo_scan' then 30
     when 'video_fetch' then 30
   end;
-  used integer;
 begin
   if auth.uid() is null or daily_limit is null then
+    return false;
+  end if;
+
+  -- One caller at a time per kind, so simultaneous requests cannot overshoot.
+  perform pg_advisory_xact_lock(hashtext('consume_ai_quota:' || p_kind));
+
+  if (
+    select coalesce(sum(uses), 0) from public.ai_usage
+    where kind = p_kind and day = current_date
+  ) >= daily_limit then
     return false;
   end if;
 
   insert into public.ai_usage as u (user_id, kind, uses)
   values (auth.uid(), p_kind, 1)
   on conflict (user_id, kind, day) do update
-  set uses = u.uses + 1
-  where u.uses < daily_limit
-  returning uses into used;
+  set uses = u.uses + 1;
 
-  return used is not null;
+  return true;
 end;
 $$;
 

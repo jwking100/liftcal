@@ -203,12 +203,7 @@ export interface Database {
       };
     };
     Views: Record<string, never>;
-    Functions: {
-      recompute_personal_record: {
-        Args: { p_user_id: string; p_exercise: string };
-        Returns: void;
-      };
-    };
+    Functions: Record<string, never>;
     Enums: {
       app_role: "admin" | "user";
     };
